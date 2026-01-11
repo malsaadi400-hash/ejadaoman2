@@ -1,0 +1,30 @@
+/* print.css - only affects printing (media=print) */
+@media print {
+  /* Make sure page background is white and text prints clearly */
+  html, body { background: #fff !important; color: #000 !important; }
+
+  /* Hide everything by default */
+  body * { visibility: hidden !important; }
+
+  /* Show only the printable report area and its descendants */
+  #printableArea, #printableArea * { visibility: visible !important; }
+
+  /* Position printable area at the top left of the page */
+  #printableArea { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
+
+  /* Remove shadows/borders that may cause printing artifacts */
+  .shadow-lg, .print-shadow { box-shadow: none !important; }
+  #printableArea { border: none !important; }
+
+  /* Do not print screen-only elements */
+  .no-print { display: none !important; }
+
+  /* Keep table headers and footers on each printed page */
+  table { page-break-inside: auto !important; }
+  tr { page-break-inside: avoid !important; page-break-after: auto !important; }
+  thead { display: table-header-group !important; }
+  tfoot { display: table-footer-group !important; }
+
+  /* Use A4 and reasonable margins */
+  @page { size: A4; margin: 10mm; }
+}

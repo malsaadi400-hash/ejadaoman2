@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تقييم المعلمين - منظومة إجادة</title>
+    <!-- المكتبات الخارجية -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: #f8fafc;
+        }
+        .header-gradient {
+            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+        }
+        
+        .detail-table th, .detail-table td {
+            border: 1px solid #1e3a8a;
+            padding: 8px;
+            text-align: center;
+        }
+        .detail-table th {
+            background-color: #f1f5f9;
+            color: #1e3a8a;
+            font-weight: 700;
+        }
+        .rating-ممتاز { color: #059669; font-weight: bold; }
+        .rating-جيد-جدا { color: #2563eb; font-weight: bold; }
+        .rating-جيد { color: #d97706; font-weight: bold; }
+        .rating-مقبول { color: #ea580c; font-weight: bold; }
+        .rating-يحتاج-تدخل-سريع { color: #dc2626; font-weight: bold; }
+
+        .item-input {
+            width: 100%;
+            padding: 6px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            text-align: center;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printableArea, #printableArea * {
+                visibility: visible;
+            }
+            #printableArea {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 20px !important;
+                border: 2px solid #1e3a8a !important;
+                box-shadow: none !important;
+                background: white !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .detail-table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+            }
+            @page {
+                size: A4;
+                margin: 0.5cm;
+            }
+        }
+
+        #securityAlert {
+            display: none;
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: #fee2e2;
+            border: 1px solid #ef4444;
+            color: #991b1b;
+            padding: 12px 24px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        }
+    </style>
+</head>
+<body class="p-2 md:p-6">
+
+    <div id="securityAlert">
+        <p class="font-bold flex items-center gap-2">
+            ⚠️ تنبيه أمني: اتصال HTTP غير محمي.
+        </p>
+        <p class="text-xs">يرجى استخدام HTTPS لتفعيل خاصية الواتساب.</p>
+    </div>
+
+    <div id="app" class="max-w-6xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
+        
+        <!-- الترويسة -->
+        <div id="report-header" class="header-gradient text-white p-6 md:p-10 relative no-print">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-6">
+                <div class="text-center md:text-right space-y-1">
+                    <h2 class="text-xl font-bold">سلطنة عمان</h2>
+                    <h2 class="text-lg">وزارة التربية والتعليم</h2>
+                    <h3 class="text-md opacity-90">المديرية العامة للتربية والتعليم بمحافظة الباطنة شمال</h3>
+                    <h3 class="text-md font-semibold mt-2">مدرسة الصبيخي للتعليم الأساسي ( 5-10 ) بنين</h3>
+                </div>
+                <div class="text-center">
+                    <div class="bg-white/20 p-4 rounded-full backdrop-blur-md border border-white/30 mb-2">
+                        <span class="text-4xl font-black tracking-widest">إجـادة</span>
+                    </div>
+                    <p class="text-sm tracking-[0.2em] font-light">منظومة قياس الأداء</p>
+                </div>
+            </div>
+            <div class="mt-8 text-center border-t border-white/20 pt-4">
+                <h1 class="text-2xl md:text-3xl font-black">برنامج تقييم المعلمين المطور</h1>
+            </div>
+        </div>
+
+        <div class="p-4 md:p-8 space-y-6">
+            
+            <!-- أدوات قاعدة البيانات -->
+            <section class="no-print bg-gray-50 p-4 rounded-xl border border-dashed border-gray-300">
+                <div class="flex flex-wrap gap-4 items-center justify-between mb-4">
+                    <h3 class="font-bold text-blue-900 flex items-center gap-2">قاعدة بيانات المعلمين</h3>
+                    <div class="flex gap-2">
+                        <label class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded cursor-pointer text-sm transition-colors shadow-sm">
+                            استيراد Excel
+                            <input type="file" id="excelUpload" class="hidden" accept=".xlsx, .xls">
+                        </label>
+                        <button onclick="clearAllTeachers()" class="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded text-sm transition-colors shadow-sm">حذف الكل</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- جدول المعلمين المضافين -->
+            <section class="no-print bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm text-right">
+                <div class="bg-blue-900 text-white p-3 font-bold flex justify-between items-center text-sm">
+                    <span>سجل المعلمين (سرعة التنقل والحذف)</span>
+                    <span class="opacity-75 font-normal">انقر على الاسم لعرض التقييم</span>
+                </div>
+                <div class="overflow-x-auto max-h-60 overflow-y-auto text-right">
+                    <table class="w-full text-xs text-center" dir="rtl">
+                        <thead class="bg-gray-100 sticky top-0">
+                            <tr>
+                                <th class="p-2 border">الاسم</th>
+                                <th class="p-2 border">الرقم الوظيفي</th>
+                                <th class="p-2 border">النسبة المئوية</th>
+                                <th class="p-2 border">التقدير العام</th>
+                                <th class="p-2 border">إجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="quickAccessBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- بيانات المعلم -->
+            <section class="bg-white border-2 border-blue-50 p-6 rounded-2xl shadow-sm no-print space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                    <div class="relative text-right">
+                        <label class="block text-sm font-bold text-gray-700 mb-1 italic">1. اسم المعلم</label>
+                        <input list="teachersList" id="teacherSearch" oninput="autoFillTeacherData('name')" class="w-full border-blue-200 rounded-lg p-3 border outline-none focus:border-blue-500" placeholder="ابحث عن اسم المعلم...">
+                        <datalist id="teachersList"></datalist>
+                    </div>
+                    <div class="text-right">
+                        <label class="block text-sm font-bold text-gray-700 mb-1 italic">2. الرقم الوظيفي</label>
+                        <input type="number" id="jobId" oninput="autoFillTeacherData('id')" class="w-full border-blue-200 rounded-lg p-3 border outline-none focus:border-blue-500 font-bold" placeholder="الرقم الوظيفي">
+                    </div>
+                    <div class="text-right">
+                        <label class="block text-sm font-bold text-gray-700 mb-1 italic">3. المادة الدراسية</label>
+                        <select id="subject" onchange="updateAll()" class="w-full border-blue-200 rounded-lg p-3 border outline-none focus:border-blue-500 bg-white">
+                            <option value="">اختر المادة...</option>
+                            <option>التربية الإسلامية</option><option>اللغة العربية</option><option>الرياضيات</option>
+                            <option>اللغة الإنجليزية</option><option>العلوم</option><option>الدراسات الاجتماعية</option>
+                            <option>الفيزياء</option><option>الكيمياء</option><option>الأحياء</option>
+                            <option>تقنية المعلومات</option><option>المهارات الحياتية</option><option>الفنون التشكيلية</option>
+                            <option>المهارات الموسيقية</option>
+                        </select>
+                    </div>
+                    <div class="text-right">
+                        <label class="block text-sm font-bold text-green-700 mb-1 italic">4. رقم الواتساب</label>
+                        <input type="text" id="phone" oninput="autoFillTeacherData('phone')" class="w-full border-green-200 rounded-lg p-3 border outline-none focus:border-green-600" placeholder="968xxxxxxx">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 border-t pt-4 border-blue-50 text-right">
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-1 italic">5. العام الدراسي (م)</label>
+                        <select id="academicYear" onchange="updateAll()" class="w-full border-blue-200 rounded-lg p-3 border outline-none focus:border-blue-500 bg-blue-50/50">
+                            <option>2025 / 2026</option><option>2026 / 2027</option><option>2027 / 2028</option>
+                            <option>2028 / 2029</option><option>2029 / 2030</option><option>2030 / 2031</option><option>2031 / 2032</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-blue-800 mb-1 italic">6. سنة التقييم</label>
+                        <select id="evaluationYear" onchange="updateAll()" class="w-full border-blue-200 rounded-lg p-3 border outline-none focus:border-blue-500 bg-blue-50/50">
+                            <option>2025</option><option>2026</option><option>2027</option><option>2028</option><option>2029</option><option>2030</option><option>2031</option><option>2032</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end justify-end">
+                        <button onclick="saveCurrentEvaluation()" class="w-full bg-blue-900 hover:bg-blue-800 text-white p-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-all shadow-md active:scale-95">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+                            </svg>
+                            حفظ البيانات والتقييم
+                        </button>
+                    </div>
+                </div>
+
+                <!-- المحور الفني (75%) -->
+                <div class="bg-indigo-50 p-4 rounded-xl border border-indigo-100 mt-6 text-right">
+                    <h3 class="font-bold text-indigo-900 mb-2 border-b border-indigo-200 pb-2">أولاً: المحور الفني (1: الأعلى | 4: الأقل)</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3">
+                        <div class="flex justify-between items-center bg-white p-2 rounded shadow-sm border border-indigo-50">
+                            <span class="text-[11px] leading-tight text-right font-medium italic">تحصيل الطلبة في الأعمال الصفية وغير الصفية</span>
+                            <input type="number" step="1" max="4" min="1" oninput="updateAll()" class="tech-item w-16 p-1 border border-indigo-200 rounded text-center font-bold" value="1">
+                        </div>
+                        <div class="flex justify-between items-center bg-white p-2 rounded shadow-sm border border-indigo-50">
+                            <span class="text-[11px] leading-tight text-right font-medium italic">التقدم الدراسي للطلبة بما فيهم ذوي الإعاقة والاحتياجات</span>
+                            <input type="number" step="1" max="4" min="1" oninput="updateAll()" class="tech-item w-16 p-1 border border-indigo-200 rounded text-center font-bold" value="1">
+                        </div>
+                        <div class="flex justify-between items-center bg-white p-2 rounded shadow-sm border border-indigo-50">
+                            <span class="text-[11px] leading-tight text-right font-medium italic">تطبيق مهارات التعلم (الذاتي - التعاوني - الرقمي - التفكير العليا)</span>
+                            <input type="number" step="1" max="4" min="1" oninput="updateAll()" class="tech-item w-16 p-1 border border-indigo-200 rounded text-center font-bold" value="1">
+                        </div>
+                        <div class="flex justify-between items-center bg-white p-2 rounded shadow-sm border border-indigo-50">
+                            <span class="text-[11px] leading-tight text-right font-medium italic">تمسك الطلبة بالهوية العمانية والقيم الإنسانية</span>
+                            <input type="number" step="1" max="4" min="1" oninput="updateAll()" class="tech-item w-16 p-1 border border-indigo-200 rounded text-center font-bold" value="1">
+                        </div>
+                        <div class="flex justify-between items-center bg-white p-2 rounded shadow-sm border border-indigo-50">
+                            <span class="text-[11px] leading-tight text-right font-medium italic">متابعة جوانب الأمن والسلامة والنظافة في بيئة التعلم</span>
+                            <input type="number" step="1" max="4" min="1" oninput="updateAll()" class="tech-item w-16 p-1 border border-indigo-200 rounded text-center font-bold" value="1">
+                        </div>
+                        <div class="flex justify-between items-center bg-white p-2 rounded shadow-sm border border-indigo-50">
+                            <span class="text-[11px] leading-tight text-right font-medium italic">تخطيط المنهاج الدراسي لتحقيق نواتج التعلم</span>
+                            <input type="number" step="1" max="4" min="1" oninput="updateAll()" class="tech-item w-16 p-1 border border-indigo-200 rounded text-center font-bold" value="1">
+                        </div>
+                        <div class="flex justify-between items-center bg-white p-2 rounded shadow-sm border border-indigo-50">
+                            <span class="text-[11px] leading-tight text-right font-medium italic">فاعلية الإدارة الصفية</span>
+                            <input type="number" step="1" max="4" min="1" oninput="updateAll()" class="tech-item w-16 p-1 border border-indigo-200 rounded text-center font-bold" value="1">
+                        </div>
+                        <div class="flex justify-between items-center bg-white p-2 rounded shadow-sm border border-indigo-50">
+                            <span class="text-[11px] leading-tight text-right font-medium italic">توظيف استراتيجيات التدريس الفعالة</span>
+                            <input type="number" step="1" max="4" min="1" oninput="updateAll()" class="tech-item w-16 p-1 border border-indigo-200 rounded text-center font-bold" value="1">
+                        </div>
+                        <div class="flex justify-between items-center bg-white p-2 rounded shadow-sm border border-indigo-50">
+                            <span class="text-[11px] leading-tight text-right font-medium italic">تفعيل المصادر والموارد التعليمية</span>
+                            <input type="number" step="1" max="4" min="1" oninput="updateAll()" class="tech-item w-16 p-1 border border-indigo-200 rounded text-center font-bold" value="1">
+                        </div>
+                        <div class="flex justify-between items-center bg-white p-2 rounded shadow-sm border border-indigo-50">
+                            <span class="text-[11px] leading-tight text-right font-medium italic">توظيف أساليب تقويم متنوعة</span>
+                            <input type="number" step="1" max="4" min="1" oninput="updateAll()" class="tech-item w-16 p-1 border border-indigo-200 rounded text-center font-bold" value="1">
+                        </div>
+                        <div class="flex justify-between items-center bg-white p-2 rounded shadow-sm border border-indigo-50">
+                            <span class="text-[11px] leading-tight text-right font-medium italic">توظيف التقويم الذاتي والتطوير المهني في تحسين الأداء</span>
+                            <input type="number" step="1" max="4" min="1" oninput="updateAll()" class="tech-item w-16 p-1 border border-indigo-200 rounded text-center font-bold" value="1">
+                        </div>
+                        <div class="flex justify-between items-center bg-white p-2 rounded shadow-sm border border-indigo-50">
+                            <span class="text-[11px] leading-tight text-right font-medium italic">تطبيق السياسات والأنظمة واللوائح المنظمة للعمل</span>
+                            <input type="number" step="1" max="4" min="1" oninput="updateAll()" class="tech-item w-16 p-1 border border-indigo-200 rounded text-center font-bold" value="1">
+                        </div>
+                        <div class="flex justify-between items-center bg-white p-2 rounded shadow-sm border border-indigo-50">
+                            <span class="text-[11px] leading-tight text-right font-medium italic">تنفيذ مبادرات وانشطة تربوية في المجتمع المدرسي</span>
+                            <input type="number" step="1" max="4" min="1" oninput="updateAll()" class="tech-item w-16 p-1 border border-indigo-200 rounded text-center font-bold" value="1">
+                        </div>
+                        <div class="col-span-1 md:col-span-2 lg:col-span-1 flex justify-between items-center bg-indigo-900 text-white p-2.5 rounded shadow-lg border border-indigo-700">
+                            <span class="font-bold">إجمالي المحور الفني (من 75%)</span>
+                            <span id="tech_final_display" class="font-black text-lg underline">75.00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- محور السمات والإنجازات (25%) -->
+                <div class="space-y-4 text-right">
+                    <div class="bg-emerald-50 p-5 rounded-xl border border-emerald-100">
+                        <h3 class="font-bold text-emerald-900 mb-4 border-b border-emerald-200 pb-2">ثانياً: محور السمات والإنجازات (نقاط من 25 لكل بند مختار)</h3>
+                        
+                        <!-- السمات -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                            <div class="bg-white p-3 rounded-lg border border-emerald-100 shadow-sm flex flex-col gap-2">
+                                <label class="text-xs font-bold text-blue-800 italic">1. الأداء الوظيفي</label>
+                                <div class="flex gap-2">
+                                    <select id="trait_1" onchange="updateAll()" class="item-input flex-1 !text-right">
+                                        <option value="">- لم يتم التقييم -</option>
+                                        <option value="الاتقان">الاتقان</option>
+                                        <option value="سرعة الإنجاز">سرعة الإنجاز</option>
+                                        <option value="الاستجابة والملاحظات">الاستجابة والملاحظات</option>
+                                    </select>
+                                    <input type="number" id="trait_1_score" max="4" min="1" oninput="updateAll()" class="extra-item w-16 item-input" placeholder="1-4">
+                                </div>
+                            </div>
+                            <div class="bg-white p-3 rounded-lg border border-emerald-100 shadow-sm flex flex-col gap-2">
+                                <label class="text-xs font-bold text-blue-800 italic">2. السلوكيات والمواقف</label>
+                                <div class="flex gap-2">
+                                    <select id="trait_2" onchange="updateAll()" class="item-input flex-1 !text-right">
+                                        <option value="">- لم يتم التقييم -</option>
+                                        <option value="التعاون والعمل الجماعي">التعاون والعمل الجماعي</option>
+                                        <option value="الانضباط">الانضباط</option>
+                                        <option value="المبادرة">المبادرة</option>
+                                        <option value="التكيف والمرونة">التكيف والمرونة</option>
+                                        <option value="تحمل المسؤولية">تحمل المسؤولية</option>
+                                    </select>
+                                    <input type="number" id="trait_2_score" max="4" min="1" oninput="updateAll()" class="extra-item w-16 item-input" placeholder="1-4">
+                                </div>
+                            </div>
+                            <div class="bg-white p-3 rounded-lg border border-emerald-100 shadow-sm flex flex-col gap-2">
+                                <label class="text-xs font-bold text-blue-800 italic">3. التطور والنمو</label>
+                                <div class="flex gap-2">
+                                    <select id="trait_3" onchange="updateAll()" class="item-input flex-1 !text-right">
+                                        <option value="">- لم يتم التقييم -</option>
+                                        <option value="الابداع">الابداع</option>
+                                        <option value="التعلم الذاتي">التعلم الذاتي</option>
+                                        <option value="النمو المهني">النمو المهني</option>
+                                    </select>
+                                    <input type="number" id="trait_3_score" max="4" min="1" oninput="updateAll()" class="extra-item w-16 item-input" placeholder="1-4">
+                                </div>
+                            </div>
+                            <div class="bg-white p-3 rounded-lg border border-emerald-100 shadow-sm flex flex-col gap-2">
+                                <label class="text-xs font-bold text-blue-800 italic">4. القيادة والإدارة</label>
+                                <div class="flex gap-2">
+                                    <select id="trait_4" onchange="updateAll()" class="item-input flex-1 !text-right">
+                                        <option value="">- لم يتم التقييم -</option>
+                                        <option value="تطوير الآخرين">تطوير الآخرين</option>
+                                        <option value="فعالية استخدام الموارد">فعالية استخدام الموارد</option>
+                                        <option value="التركيز على الأثر">التركيز على الأثر</option>
+                                        <option value="اتخاذ القرار">اتخاذ القرار</option>
+                                        <option value="حل المشكلات">حل المشكلات</option>
+                                        <option value="التواصل">التواصل</option>
+                                        <option value="القيادة الفعالة">القيادة الفعالة</option>
+                                    </select>
+                                    <input type="number" id="trait_4_score" max="4" min="1" oninput="updateAll()" class="extra-item w-16 item-input" placeholder="1-4">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- الإنجازات -->
+                        <div class="bg-orange-50/50 p-4 rounded-xl border border-orange-100 mb-6 text-right">
+                            <label class="block font-bold text-orange-900 mb-3 italic">الإنجازات (التقييم 1-4 يحول آلياً إلى نقاط من 25)</label>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                                <div class="bg-white p-2 rounded border border-orange-50">
+                                    <span class="text-[10px] font-bold block mb-1">تطوير بيئة العمل</span>
+                                    <input type="number" id="ach_1" max="4" min="1" oninput="updateAll()" class="extra-item item-input" placeholder="1-4">
+                                </div>
+                                <div class="bg-white p-2 rounded border border-orange-50">
+                                    <span class="text-[10px] font-bold block mb-1">رفع الإنتاجية</span>
+                                    <input type="number" id="ach_2" max="4" min="1" oninput="updateAll()" class="extra-item item-input" placeholder="1-4">
+                                </div>
+                                <div class="bg-white p-2 rounded border border-orange-50">
+                                    <span class="text-[10px] font-bold block mb-1">تحسين جودة الخدمات</span>
+                                    <input type="number" id="ach_3" max="4" min="1" oninput="updateAll()" class="extra-item item-input" placeholder="1-4">
+                                </div>
+                                <div class="bg-white p-2 rounded border border-orange-50">
+                                    <span class="text-[10px] font-bold block mb-1">خفض التكلفة</span>
+                                    <input type="number" id="ach_4" max="4" min="1" oninput="updateAll()" class="extra-item item-input" placeholder="1-4">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ملخص الحساب -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                             <div class="flex flex-col justify-center items-center bg-emerald-700 text-white p-3 rounded-xl shadow-md border border-emerald-600">
+                                 <span class="text-xs font-bold italic">متوسط تقييم البنود المختارة (من 4)</span>
+                                 <span id="extra_avg_display" class="font-black text-xl">0.00</span>
+                             </div>
+                             <div class="flex flex-col justify-center items-center bg-emerald-900 text-white p-3 rounded-xl shadow-md border border-emerald-800">
+                                 <span class="text-xs font-bold italic">نسبة الالتزام الفعلية المستحقة (من 25 نقطة)</span>
+                                 <span id="extra_final_display" class="font-black text-xl underline">0.00</span>
+                             </div>
+                        </div>
+                    </div>
+
+                    <!-- النتيجة النهائية الكبرى -->
+                    <div class="bg-blue-900 text-white p-6 rounded-3xl shadow-2xl flex flex-col md:flex-row items-center justify-around gap-6 text-center border-4 border-blue-800">
+                        <div class="flex flex-col items-center bg-white/10 p-4 rounded-2xl border border-white/20 min-w-[150px]">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-blue-300 mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                            <span class="text-xs text-blue-200 font-bold uppercase">عام التقييم المختار</span>
+                            <span id="screen_selected_year" class="text-xl font-black text-white">...</span>
+                        </div>
+                        <div class="space-y-1">
+                            <span class="text-blue-200 text-sm font-bold block uppercase tracking-widest italic">النتيجة الإجمالية النهائية (إجادة)</span>
+                            <span id="screen_total_percent" class="text-6xl font-black tracking-tighter text-yellow-400">0.00%</span>
+                        </div>
+                        <div class="space-y-1">
+                            <span class="text-blue-200 text-sm font-bold block uppercase italic">التقدير العام المستحق</span>
+                            <span id="screen_final_rating" class="text-3xl font-black px-6 py-2 bg-white/10 rounded-full border border-white/20 shadow-inner">...</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- منطقة التقرير للطباعة -->
+            <section id="printableArea" class="bg-white border-2 border-blue-900 p-8 rounded-lg">
+                <div class="flex justify-between items-start border-b-4 border-blue-900 pb-2 mb-4">
+                    <div class="text-[10px] font-bold text-right">
+                        <p>سلطنة عمان - وزارة التربية والتعليم</p>
+                        <p>محافظة الباطنة شمال</p>
+                        <p>مدرسة الصبيخي للتعليم الأساسي</p>
+                    </div>
+                    <div class="text-center text-right">
+                        <h2 class="text-xl font-black text-blue-900 underline">بطاقة تقييم الأداء الوظيفي (إجادة)</h2>
+                        <p class="text-[10px] mt-1 font-bold italic">آلية الاحتساب: المحور الفني (75%) | السمات والإنجازات (25%)</p>
+                    </div>
+                    <div class="text-left font-black text-2xl border-2 border-blue-900 px-2 flex items-center h-full">إجـــادة</div>
+                </div>
+
+                <table class="w-full detail-table mb-4 text-[12px]">
+                    <tr>
+                        <th width="15%">المعلم</th><td width="35%" id="pdf_name" class="font-bold text-sm">...</td>
+                        <th width="15%">الرقم الوظيفي</th><td width="35%" id="pdf_id">...</td>
+                    </tr>
+                    <tr>
+                        <th>المادة</th><td id="pdf_subject">...</td>
+                        <th>العام الدراسي</th><td id="pdf_year" class="font-bold italic text-blue-800">...</td>
+                    </tr>
+                    <tr>
+                        <th>سنة التقييم</th><td id="pdf_eval_year" colspan="3" class="font-black text-blue-900">...</td>
+                    </tr>
+                </table>
+
+                <table class="w-full detail-table mb-4 text-[10px]">
+                    <thead>
+                        <tr class="bg-blue-900 text-white">
+                            <th width="20%">المحور</th>
+                            <th width="50%">البنود المطبقة (الفنية والسمات المختارة)</th>
+                            <th width="10%">التقييم</th>
+                            <th width="20%">النقاط المستحقة</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pdf_table_body"></tbody>
+                    <tfoot class="bg-blue-50">
+                        <tr class="font-black text-blue-900">
+                            <td colspan="3" class="text-left p-4 italic text-sm">الدرجة النهائية المستحقة (من 100%):</td>
+                            <td id="pdf_total" class="text-xl font-black underline">0%</td>
+                        </tr>
+                        <tr class="font-bold">
+                            <td colspan="3" class="text-left p-2">التقدير العام المستحق:</td>
+                            <td id="pdf_rating" class="text-sm font-black">...</td>
+                        </tr>
+                    </tfoot>
+                </table>
+
+                <div class="flex justify-between items-end mt-12 px-10 font-bold text-[12px]">
+                    <div class="text-center"><p>اسم المعلم:</p><p class="mt-10 font-medium">..................................</p></div>
+                    <div class="text-center"><p>مدير المدرسة:</p><p class="mt-10 font-medium">..................................</p></div>
+                </div>
+
+                <div class="mt-8 border-t border-gray-300 pt-2 text-center text-[10px] text-gray-500 font-bold italic">
+                    جميع الحقوق محفوظة للأستاذ : محمد بن سعيد بن محمد السعدي معلم أول تربية إسلامية
+                </div>
+            </section>
+
+            <!-- الأزرار -->
+            <div class="flex flex-wrap justify-center gap-4 no-print pb-10">
+                <button onclick="saveCurrentEvaluation()" class="bg-blue-700 hover:bg-blue-800 text-white px-8 py-3 rounded-full font-black shadow-lg transition-all active:scale-95 flex items-center gap-2">
+                    حفظ التقييم بالسجل
+                </button>
+                <button onclick="window.print()" class="bg-gray-800 hover:bg-black text-white px-8 py-3 rounded-full font-black shadow-lg transition-all active:scale-95 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                    </svg>
+                    طباعة / تصدير التقرير
+                </button>
+                <button id="whatsappBtn" onclick="sendWhatsApp()" class="bg-green-600 text-white px-8 py-3 rounded-full font-bold shadow-sm transition-transform hover:scale-105 active:scale-95">إرسال عبر واتساب</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let teachersDB = JSON.parse(localStorage.getItem('teachers_db')) || [];
+        
+        const techTitles = [
+            "تحصيل الطلبة في الأعمال الصفية وغير الصفية", "التقدم الدراسي للطلبة بما فيهم ذوي الإعاقة", "تطبيق مهارات التعلم الذاتي والرقمي",
+            "تمسك الطلبة بالهوية العمانية والقيم", "متابعة جوانب الأمن والسلامة والنظافة", "تخطيط المنهاج الدراسي لتحقيق نواتج التعلم",
+            "فاعلية الإدارة الصفية", "توظيف استراتيجيات التدريس الفعالة", "تفعيل المصادر والموارد التعليمية",
+            "توظيف أساليب تقويم متنوعة", "توظيف التقويم الذاتي والتطوير المهني", "تطبيق السياسات والأنظمة واللوائح المنظمة للعمل",
+            "تنفيذ مبادرات وانشطة تربوية"
+        ];
+
+        window.onload = () => {
+            console.log('🚀 تحميل البرنامج - منظومة إجادة...');
+            
+            checkSecurityProtocol();
+            renderTeachersList();
+            
+            // ربط جميع حقول الإدخال بنظام الحساب التلقائي الفوري
+            const allInputs = document.querySelectorAll('input[type="number"], select');
+            console.log('✅ عدد الحقول المربوطة بالحساب التلقائي:', allInputs.length);
+            
+            allInputs.forEach(input => {
+                // ربط حدث input للتحديث الفوري أثناء الكتابة
+                input.addEventListener('input', () => {
+                    console.log('⚡ تم تغيير القيمة في:', input.id || input.className);
+                    updateAll();
+                });
+                
+                // ربط حدث change كطبقة إضافية للأمان
+                input.addEventListener('change', () => {
+                    updateAll();
+                });
+            });
+            
+            console.log('✅ النظام جاهز - الحساب التلقائي مفعّل');
+            console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+            
+            updateAll();
+            setupExcelImport();
+        };
+
+        function checkSecurityProtocol() {
+            const isSecure = window.location.protocol === 'https:';
+            const alertEl = document.getElementById('securityAlert');
+            const btn = document.getElementById('whatsappBtn');
+            if (!isSecure && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+                alertEl.style.display = 'block';
+                btn.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        function renderTeachersList() {
+            const list = document.getElementById('teachersList');
+            const quickAccess = document.getElementById('quickAccessBody');
+            list.innerHTML = teachersDB.map(t => `<option value="${t.name}">`).join('');
+            quickAccess.innerHTML = teachersDB.map((t, index) => {
+                const score = t.lastScore || 0;
+                const ratingClass = "rating-" + (t.lastRating || "بدون-تقييم").replace(/\s/g, '-');
+                return `
+                    <tr class="hover:bg-blue-50 transition-colors cursor-pointer border-b">
+                        <td class="p-2 text-right font-bold text-blue-800" onclick="selectTeacherByIndex(${index})">${t.name}</td>
+                        <td class="p-2" onclick="selectTeacherByIndex(${index})">${t.id || '-'}</td>
+                        <td class="p-2 font-black" onclick="selectTeacherByIndex(${index})">${score.toFixed(2)}%</td>
+                        <td class="p-2 ${ratingClass}" onclick="selectTeacherByIndex(${index})">${t.lastRating || 'بدون تقييم'}</td>
+                        <td class="p-2"><button onclick="deleteTeacher(${index})" class="text-red-600 hover:text-red-900 font-bold bg-red-50 px-2 rounded">حذف</button></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function selectTeacherByIndex(index) {
+            const t = teachersDB[index];
+            if(t) {
+                document.getElementById('teacherSearch').value = t.name || "";
+                document.getElementById('jobId').value = t.id || "";
+                document.getElementById('subject').value = t.subject || "";
+                document.getElementById('phone').value = t.phone || "";
+                if(t.year) document.getElementById('academicYear').value = t.year;
+                if(t.evalYear) document.getElementById('evaluationYear').value = t.evalYear;
+                updateAll();
+            }
+        }
+
+        function saveCurrentEvaluation() {
+            const name = document.getElementById('teacherSearch').value.trim();
+            if(!name) return alert("يرجى إدخال اسم المعلم أولاً");
+            const score = parseFloat(document.getElementById('pdf_total').innerText);
+            const rating = document.getElementById('pdf_rating').innerText;
+            const index = teachersDB.findIndex(t => t.name === name);
+            const data = {
+                name, id: document.getElementById('jobId').value,
+                subject: document.getElementById('subject').value,
+                phone: document.getElementById('phone').value,
+                year: document.getElementById('academicYear').value,
+                evalYear: document.getElementById('evaluationYear').value,
+                lastScore: score, lastRating: rating
+            };
+            if(index !== -1) teachersDB[index] = data; else teachersDB.push(data);
+            localStorage.setItem('teachers_db', JSON.stringify(teachersDB));
+            renderTeachersList();
+            alert("تم حفظ التقييم في السجل");
+        }
+
+        function deleteTeacher(index) {
+            if(confirm('حذف هذا المعلم؟')) {
+                teachersDB.splice(index, 1);
+                localStorage.setItem('teachers_db', JSON.stringify(teachersDB));
+                renderTeachersList();
+            }
+        }
+
+        function clearAllTeachers() {
+            if(confirm('حذف جميع البيانات؟')) {
+                teachersDB = [];
+                localStorage.setItem('teachers_db', JSON.stringify(teachersDB));
+                renderTeachersList();
+            }
+        }
+
+        function autoFillTeacherData(type) {
+            const val = document.getElementById('teacherSearch').value.trim().toLowerCase();
+            const teacher = teachersDB.find(t => t.name.toLowerCase() === val);
+            if(teacher) {
+                document.getElementById('jobId').value = teacher.id || "";
+                document.getElementById('subject').value = teacher.subject || "";
+                document.getElementById('phone').value = teacher.phone || "";
+                updateAll();
+            }
+        }
+
+        function updateAll() {
+            console.log('🔄 updateAll() called - جاري الحساب التلقائي...');
+            
+            // 1. حساب المحور الفني (75%)
+            const techInputs = document.querySelectorAll('.tech-item');
+            let techSum = 0;
+            techInputs.forEach(input => {
+                let val = parseFloat(input.value) || 4;
+                techSum += (5 - val);
+            });
+            const techFinal = (techSum / 52) * 75;
+            console.log('📊 المحور الفني:', techFinal.toFixed(2) + '%');
+            
+            const techDisplay = document.getElementById('tech_final_display');
+            if(techDisplay) techDisplay.innerText = techFinal.toFixed(2);
+
+            // 2. حساب محور السمات والإنجازات (25%) - آلية النقاط المختارة فقط
+            let extraPointsTotal = 0;
+            let countSelected = 0;
+            let rawSumForAvg = 0;
+
+            // حساب نقاط السمات الأربعة
+            for(let i=1; i<=4; i++) {
+                const traitSelect = document.getElementById('trait_' + i);
+                const traitScoreInput = document.getElementById('trait_' + i + '_score');
+                const scoreVal = parseFloat(traitScoreInput.value);
+
+                if(traitSelect.value !== "" && !isNaN(scoreVal) && scoreVal >= 1 && scoreVal <= 4) {
+                    // تحويل الدرجة 1-4 إلى نقاط من 25 (الدرجة 1 تعطي 25 نقطة كاملة)
+                    const point = ((5 - scoreVal) / 4) * 25;
+                    extraPointsTotal += point;
+                    rawSumForAvg += scoreVal;
+                    countSelected++;
+                }
+            }
+
+            // حساب نقاط الإنجازات الأربعة
+            for(let i=1; i<=4; i++) {
+                const achInput = document.getElementById('ach_' + i);
+                const scoreVal = parseFloat(achInput.value);
+
+                if(!isNaN(scoreVal) && scoreVal >= 1 && scoreVal <= 4) {
+                    const point = ((5 - scoreVal) / 4) * 25;
+                    extraPointsTotal += point;
+                    rawSumForAvg += scoreVal;
+                    countSelected++;
+                }
+            }
+
+            // النتيجة النهائية للمحور (متوسط النقاط للبنود المختارة فقط لكي لا يؤثر الباقي)
+            const extraAxisFinal = countSelected > 0 ? (extraPointsTotal / countSelected) : 0;
+            const extraRawAvg = countSelected > 0 ? (rawSumForAvg / countSelected) : 0;
+            
+            console.log('✨ السمات والإنجازات - عدد البنود المختارة:', countSelected);
+            console.log('✨ متوسط التقييم (من 4):', extraRawAvg.toFixed(2));
+            console.log('✨ النقاط المستحقة (من 25):', extraAxisFinal.toFixed(2));
+
+            const extraAvgEl = document.getElementById('extra_avg_display');
+            if(extraAvgEl) extraAvgEl.innerText = countSelected > 0 ? extraRawAvg.toFixed(2) : "0.00";
+            
+            const extraFinalEl = document.getElementById('extra_final_display');
+            if(extraFinalEl) extraFinalEl.innerText = extraAxisFinal.toFixed(2);
+
+            // 3. النتيجة الإجمالية النهائية
+            const total = Math.min(100, techFinal + extraAxisFinal);
+            console.log('🎯 النتيجة النهائية:', total.toFixed(2) + '%');
+            console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+            
+            const screenTotal = document.getElementById('screen_total_percent');
+            if(screenTotal) screenTotal.innerText = total.toFixed(2) + "%";
+            const pdfTotal = document.getElementById('pdf_total');
+            if(pdfTotal) pdfTotal.innerText = total.toFixed(2) + "%";
+
+            let rat = "يحتاج تدخل سريع";
+            if(total >= 90) rat = "ممتاز";
+            else if(total >= 80) rat = "جيد جدا";
+            else if(total >= 70) rat = "جيد";
+            else if(total >= 60) rat = "مقبول";
+            
+            const screenRating = document.getElementById('screen_final_rating');
+            if(screenRating) screenRating.innerText = rat;
+            const pdfRating = document.getElementById('pdf_rating');
+            if(pdfRating) pdfRating.innerText = rat;
+
+            const evalYear = document.getElementById('evaluationYear').value;
+            const screenYear = document.getElementById('screen_selected_year');
+            if(screenYear) screenYear.innerText = evalYear + " م";
+            
+            // تحديث بيانات التقرير
+            document.getElementById('pdf_name').innerText = document.getElementById('teacherSearch').value || '.......';
+            document.getElementById('pdf_id').innerText = document.getElementById('jobId').value || '.......';
+            document.getElementById('pdf_subject').innerText = document.getElementById('subject').value || '.......';
+            document.getElementById('pdf_year').innerText = document.getElementById('academicYear').value + " م";
+            document.getElementById('pdf_eval_year').innerText = evalYear + " م";
+
+            // بناء جدول التقرير PDF
+            const pdfTableBody = document.getElementById('pdf_table_body');
+            if(pdfTableBody) {
+                let html = `<tr><td rowspan="14" class="font-bold bg-gray-50 text-blue-900">المحور الفني (75%)</td><td colspan="2" class="bg-gray-100 font-bold">بنود الاستمارة الإشرافية المطبقة</td><td rowspan="14" class="font-black text-blue-800">${techFinal.toFixed(2)}</td></tr>`;
+                techInputs.forEach((input, i) => {
+                    html += `<tr><td class="text-right pr-2 text-[8.5px] leading-tight font-medium italic">${techTitles[i]}</td><td class="font-bold">${input.value}</td></tr>`;
+                });
+                
+                let selectedExtraItems = [];
+                for(let i=1; i<=4; i++) {
+                    const sel = document.getElementById('trait_' + i);
+                    const scr = document.getElementById('trait_' + i + '_score').value;
+                    if(sel.value !== "" && scr !== "") selectedExtraItems.push({name: sel.value, score: scr});
+                }
+                const achNames = ["تطوير بيئة العمل", "رفع الإنتاجية", "تحسين جودة الخدمات", "خفض التكلفة"];
+                achNames.forEach((name, i) => {
+                    const val = document.getElementById('ach_' + (i+1)).value;
+                    if(val !== "") selectedExtraItems.push({name: name, score: val});
+                });
+
+                if(selectedExtraItems.length > 0) {
+                    selectedExtraItems.forEach((row, i) => {
+                        if(i === 0) {
+                            html += `<tr><td rowspan="${selectedExtraItems.length}" class="font-bold text-emerald-900 bg-emerald-50">السمات والإنجازات (25%)</td><td>${row.name}</td><td class="font-bold">${row.score}</td><td rowspan="${selectedExtraItems.length}" class="font-black text-emerald-800">${extraAxisFinal.toFixed(2)}</td></tr>`;
+                        } else {
+                            html += `<tr><td>${row.name}</td><td class="font-bold">${row.score}</td></tr>`;
+                        }
+                    });
+                } else {
+                    html += `<tr><td class="font-bold text-emerald-900 bg-emerald-50">السمات والإنجازات</td><td colspan="2" class="italic text-gray-400">لم يتم رصد أي بنود مختارة</td><td class="font-black">0.00</td></tr>`;
+                }
+
+                pdfTableBody.innerHTML = html;
+            }
+        }
+
+        function setupExcelImport() {
+            document.getElementById('excelUpload').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const json = XLSX.utils.sheet_to_json(XLSX.read(new Uint8Array(event.target.result), { type: 'array' }).Sheets[XLSX.read(new Uint8Array(event.target.result), { type: 'array' }).SheetNames[0]]);
+                    const imported = json.map(row => ({
+                        name: (row['الاسم'] || "").toString(),
+                        id: (row['الرقم الوظيفي'] || "").toString(),
+                        subject: (row['المادة'] || "").toString(),
+                        phone: (row['الهاتف'] || "").toString(),
+                        lastScore: 0, lastRating: "بدون تقييم"
+                    })).filter(i => i.name);
+                    teachersDB = [...teachersDB, ...imported];
+                    localStorage.setItem('teachers_db', JSON.stringify(teachersDB));
+                    renderTeachersList();
+                    alert("تم الاستيراد بنجاح");
+                };
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        function sendWhatsApp() {
+            if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+                return alert("⚠️ يتطلب اتصالاً آمناً HTTPS لتفعيل خاصية الواتساب.");
+            }
+            const phone = document.getElementById('phone').value;
+            const name = document.getElementById('pdf_name').innerText;
+            const score = document.getElementById('pdf_total').innerText;
+            const evalYear = document.getElementById('pdf_eval_year').innerText;
+            if(!phone || phone === ".......") return alert("رقم الواتساب غير متوفر.");
+            const msg = `الأستاذ ${name}، تم رصد تقييمكم في منظومة إجادة لعام ${evalYear} بنسبة نهائية بلغت (${score}). مع التحية، إدارة مدرسة الصبيخي.`;
+            window.open(`https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+    </script>
+</body>
+</html>
